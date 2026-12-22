@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sandlot Sluggers — Casual Cartoon Baseball</title>
+  <meta name="description" content="Play Sandlot Sluggers, a sunny cartoon-style casual baseball game featuring 3-inning quick matches, home run derby, expressive animations, and arcade fun." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23ffffff' stroke='%231e1b18' stroke-width='5'/%3E%3Cpath d='M16 14c8 10 8 26 0 36M48 14c-8 10-8 26 0 36' fill='none' stroke='%23e94b3c' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <main class="game-shell" id="game-shell">
+    <!-- Full-viewport Cartoon Ballpark Canvas -->
+    <canvas id="ballpark-canvas" aria-label="Sandlot Sluggers Cartoon Baseball Field"></canvas>
+
+    <!-- Top Ballpark Scoreboard HUD -->
+    <header class="hud-top hidden" id="hud-top" aria-label="Game Scoreboard">
+      <div class="scoreboard-card" id="scoreboard-match">
+        <div class="team-pill team-player">
+          <span class="team-badge" aria-hidden="true">☀️</span>
+          <span class="team-name">SLUGGERS</span>
+          <span class="team-score" id="score-player">0</span>
+        </div>
+        <div class="inning-box">
+          <span class="inning-half" id="inning-half">▲</span>
+          <span class="inning-num" id="inning-num">1</span>
+        </div>
+        <div class="team-pill team-cpu">
+          <span class="team-score" id="score-cpu">0</span>
+          <span class="team-name">CRUSHERS</span>
+          <span class="team-badge" aria-hidden="true">☁️</span>
+        </div>
+
+        <div class="hud-divider" aria-hidden="true"></div>
+
+        <!-- Mini Base Diamond -->
+        <div class="bases-widget" aria-label="Bases occupied">
+          <span class="base-dot base-2" id="base-2" title="Second Base"></span>
+          <span class="base-dot base-3" id="base-3" title="Third Base"></span>
+          <span class="base-dot base-1" id="base-1" title="First Base"></span>
+        </div>
+
+        <!-- Count Lights: B / S / O -->
+        <div class="count-widget" aria-label="Balls, Strikes, and Outs">
+          <div class="count-row">
+            <span class="count-label">B</span>
+            <span class="pip ball" id="ball-1"></span>
+            <span class="pip ball" id="ball-2"></span>
+            <span class="pip ball" id="ball-3"></span>
+          </div>
+          <div class="count-row">
+            <span class="count-label">S</span>
+            <span class="pip strike" id="strike-1"></span>
+            <span class="pip strike" id="strike-2"></span>
+          </div>
+          <div class="count-row">
+            <span class="count-label">O</span>
+            <span class="pip out" id="out-1"></span>
+            <span class="pip out" id="out-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Home Run Derby Scoreboard -->
+      <div class="scoreboard-card derby-board hidden" id="scoreboard-derby">
+        <div class="derby-stat">
+          <span class="derby-label">SCORE</span>
+          <span class="derby-value" id="derby-score">0</span>
+        </div>
+        <div class="hud-divider" aria-hidden="true"></div>
+        <div class="derby-stat">
+          <span class="derby-label">HOME RUNS</span>
+          <span class="derby-value accent-gold" id="derby-hrs">0</span>
+        </div>
+        <div class="hud-divider" aria-hidden="true"></div>
+        <div class="derby-stat">
+          <span class="derby-label">STREAK</span>
+          <span class="derby-value accent-fire" id="derby-streak">x1</span>
+        </div>
+        <div class="hud-divider" aria-hidden="true"></div>
+        <div class="derby-stat">
+          <span class="derby-label">OUTS LEFT</span>
+          <span class="derby-value accent-red" id="derby-outs-left">10</span>
+        </div>
+      </div>
+
+      <!-- Utility Controls -->
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-sound" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn" id="btn-help" type="button" title="How to Play" aria-label="How to Play">?</button>
+        <button class="icon-btn" id="btn-menu" type="button" title="Menu" aria-label="Open Menu">☰</button>
+      </div>
+    </header>
+
+    <!-- Live Play Banner (Subtle pitch / status toast) -->
+    <div class="status-pill hidden" id="status-pill" role="status" aria-live="polite">
+      <span id="status-text">Get Ready!</span>
+    </div>
+
+    <!-- Bottom Controls Bar -->
+    <section class="hud-bottom hidden" id="hud-bottom" aria-label="Gameplay Controls">
+      <!-- Batting Controls -->
+      <div class="control-group" id="controls-batting">
+        <button class="cartoon-btn btn-power" id="btn-power-toggle" type="button" aria-pressed="false">
+          <span class="btn-icon" aria-hidden="true">⚡</span>
+          <span class="btn-label">POWER</span>
+        </button>
+        <button class="cartoon-btn btn-swing" id="btn-swing" type="button">
+          <span class="btn-icon" aria-hidden="true">🏏</span>
+          <span class="btn-label">SWING!</span>
+        </button>
+        <div class="control-hint" id="batting-hint">Tap field or press <kbd>Space</kbd> to swing • <kbd>Shift</kbd> for Power</div>
+      </div>
+
+      <!-- Pitching Controls -->
+      <div class="control-group hidden" id="controls-pitching">
+        <div class="pitch-picker" id="pitch-picker" role="group" aria-label="Choose a pitch">
+          <button class="pitch-btn pitch-fast selected" data-pitch="fastball" id="pitch-fastball" type="button">
+            <span class="pitch-key">1</span>
+            <span class="pitch-name">Fastball</span>
+          </button>
+          <button class="pitch-btn pitch-curve" data-pitch="curveball" id="pitch-curveball" type="button">
+            <span class="pitch-key">2</span>
+            <span class="pitch-name">Curve</span>
+          </button>
+          <button class="pitch-btn pitch-change" data-pitch="changeup" id="pitch-changeup" type="button">
+            <span class="pitch-key">3</span>
+            <span class="pitch-name">Slowball</span>
+          </button>
+          <button class="pitch-btn pitch-knuckle" data-pitch="knuckle" id="pitch-knuckle" type="button">
+            <span class="pitch-key">4</span>
+            <span class="pitch-name">Wiggle</span>
+          </button>
+        </div>
+        <button class="cartoon-btn btn-throw" id="btn-throw" type="button">
+          <span class="btn-icon" aria-hidden="true">⚾</span>
+          <span class="btn-label" id="btn-throw-label">THROW!</span>
+        </button>
+        <div class="control-hint" id="pitching-hint">Pick <kbd>1–4</kbd> then tap or press <kbd>Space</kbd> on the sweet spot!</div>
+      </div>
+    </section>
+
+    <!-- Title Screen Overlay -->
+    <section class="overlay" id="overlay-title" aria-label="Start Menu">
+      <div class="cartoon-modal title-modal">
+        <div class="baseball-emblem" aria-hidden="true">⚾</div>
+        <h1 class="game-title">SANDLOT SLUGGERS</h1>
+        <p class="game-tagline">Sunny neighborhood cartoon baseball — grab a bat and swing for the fences!</p>
+
+        <div class="mode-buttons">
+          <button class="cartoon-btn btn-primary btn-lg" id="btn-start-match" type="button">
+            <span class="btn-main">Play 3-Inning Match</span>
+            <span class="btn-sub">Bat &amp; pitch vs. the Cloud Crushers</span>
+          </button>
+          <button class="cartoon-btn btn-gold btn-lg" id="btn-start-derby" type="button">
+            <span class="btn-main">Home Run Derby</span>
+            <span class="btn-sub">10 outs • Pure arcade dingers &amp; streaks</span>
+          </button>
+        </div>
+
+        <div class="records-strip" id="records-strip">
+          <div class="record-item">
+            <span class="record-label">Wins</span>
+            <span class="record-value" id="stat-wins">0</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">Best Derby</span>
+            <span class="record-value" id="stat-best-derby">0</span>
+          </div>
+          <div class="record-item">
+            <span class="record-label">Longest HR</span>
+            <span class="record-value" id="stat-longest-hr">0 ft</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How To Play Modal -->
+    <section class="overlay hidden" id="overlay-help" aria-label="How to Play">
+      <div class="cartoon-modal help-modal">
+        <h2 class="modal-heading">How to Play</h2>
+        <div class="help-grid">
+          <div class="help-card">
+            <h3>🏏 Batting</h3>
+            <p>Watch the shrinking golden ring at home plate. Click anywhere or press <kbd>Space</kbd> right as the ball enters the sweet spot!</p>
+            <p>Toggle <strong>Power</strong> (<kbd>Shift</kbd>) for towering Home Runs with a tighter timing window.</p>
+          </div>
+          <div class="help-card">
+            <h3>⚾ Pitching</h3>
+            <p>Pick a cartoon pitch (<kbd>1–4</kbd>): blazing Fastball, curving Curve, sneaky Slowball, or goofy Wiggle.</p>
+            <p>Hit <strong>Throw</strong> (<kbd>Space</kbd>) to start the meter, then tap again inside the golden bar to paint the corner!</p>
+          </div>
+        </div>
+        <button class="cartoon-btn btn-primary" id="btn-close-help" type="button">Got It — Play Ball!</button>
+      </div>
+    </section>
+
+    <!-- Pause / Menu Modal -->
+    <section class="overlay hidden" id="overlay-pause" aria-label="Paused Menu">
+      <div class="cartoon-modal compact-modal">
+        <h2 class="modal-heading">Time Out!</h2>
+        <div class="modal-stack">
+          <button class="cartoon-btn btn-primary" id="btn-resume" type="button">Resume Game</button>
+          <button class="cartoon-btn btn-gold" id="btn-restart" type="button">Restart Mode</button>
+          <button class="cartoon-btn btn-cream" id="btn-back-title" type="button">Back to Title</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Summary Modal -->
+    <section class="overlay hidden" id="overlay-gameover" aria-label="Game Summary">
+      <div class="cartoon-modal summary-modal">
+        <div class="trophy-badge" id="gameover-emoji" aria-hidden="true">🏆</div>
+        <h2 class="modal-heading" id="gameover-title">SLUGGERS WIN!</h2>
+        <p class="gameover-subtitle" id="gameover-subtitle">What a sunny day at the ballpark!</p>
+
+        <div class="summary-grid" id="summary-grid">
+          <div class="summary-box">
+            <span class="summary-label" id="sum-label-1">Final Score</span>
+            <span class="summary-val" id="sum-val-1">5 - 2</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label" id="sum-label-2">Hits</span>
+            <span class="summary-val" id="sum-val-2">7</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label" id="sum-label-3">Home Runs</span>
+            <span class="summary-val" id="sum-val-3">2</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-label" id="sum-label-4">Longest Blast</span>
+            <span class="summary-val" id="sum-val-4">412 ft</span>
+          </div>
+        </div>
+
+        <div class="modal-row">
+          <button class="cartoon-btn btn-primary" id="btn-play-again" type="button">Play Again</button>
+          <button class="cartoon-btn btn-cream" id="btn-gameover-title" type="button">Main Menu</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
