@@ -814,8 +814,8 @@ export class BaseballGame {
       this._updateFielderPursuit(dt);
     }
 
-    // Safety finish if ball slows to a crawl or takes too long
-    if (hit.elapsed > 3.8 && !hit.fielded) {
+    // Safety finish if a grounded ball slows to a crawl or takes too long
+    if (st.phase === 'BALL_IN_PLAY' && hit.bounces > 0 && hit.elapsed > 3.8 && !hit.fielded) {
       this._resolveSafeHit(hit.intendedBases);
     }
   }
@@ -899,11 +899,36 @@ export class BaseballGame {
       // Thrown out at first!
       st.outs += 1;
       this.sfx.playOutCall();
-      this._addCallout('OUT AT 1ST!', 'Nice play!', 600, 320, '#ff595e', false);
-      st.statusText = 'Thrown out at first base!';
-      // Keep any runners who already scored, revert batter
-      if (br) br.out = true;
-      this._rebuildBasesFromRunners();
+      if (br) {
+        br.out = true;
+        br.moving = false;
+      }
+
+      if (st.outs >= 3) {
+        // Third out by batter-runner before reaching 1st: suppress runs and stop advancing
+        for (const r of st.runners) {
+          r.moving = false;
+        }
+        st.bases = [null, null, null];
+        this._addCallout('OUT AT 1ST!', 'Side retired!', 600, 320, '#ff595e', false);
+        st.statusText = 'Thrown out at first base — side retired!';
+      } else {
+        const runs = this._finalizeSurvivingRunners();
+        if (runs > 0) this._addRuns(runs);
+        this._addCallout(
+          'OUT AT 1ST!',
+          runs > 0 ? `+${runs} ${runs === 1 ? 'RUN' : 'RUNS'} SCORED!` : 'Nice play!',
+          600,
+          320,
+          '#ff595e',
+          false
+        );
+        st.statusText =
+          runs > 0
+            ? `Thrown out at first — ${runs} run${runs > 1 ? 's' : ''} score!`
+            : 'Thrown out at first base!';
+      }
+
       this._enterResolve(1.2, true);
     }
   }
@@ -1024,10 +1049,12 @@ export class BaseballGame {
       this._spawnBurst(fx, fy, fz, fwColors[i % fwColors.length], 20, true);
     }
 
-    if (distFt > st.stats.longestHr) st.stats.longestHr = distFt;
-    if (distFt > this.records.longestHr) {
-      this.records.longestHr = distFt;
-      this._saveRecords();
+    if (st.isPlayerBatting) {
+      if (distFt > st.stats.longestHr) st.stats.longestHr = distFt;
+      if (distFt > this.records.longestHr) {
+        this.records.longestHr = distFt;
+        this._saveRecords();
+      }
     }
 
     if (st.mode === 'derby') {
@@ -1067,16 +1094,21 @@ export class BaseballGame {
     else st.score.cpu += runs;
   }
 
-  _rebuildBasesFromRunners() {
+  _finalizeSurvivingRunners() {
     const st = this.state;
     const newBases = [null, null, null];
+    let runs = 0;
     for (const r of st.runners) {
-      if (r.out || r.scored) continue;
-      if (r.baseIndex >= 1 && r.baseIndex <= 3) {
-        newBases[r.baseIndex - 1] = true;
+      if (r.out) continue;
+      const finalBase = r.scored ? 4 : Math.min(4, Math.max(r.baseIndex, r.targetBase));
+      if (finalBase >= 4) {
+        runs += 1;
+      } else if (finalBase >= 1 && finalBase <= 3) {
+        newBases[finalBase - 1] = true;
       }
     }
     st.bases = newBases;
+    return runs;
   }
 
   _updateRunners(dt) {

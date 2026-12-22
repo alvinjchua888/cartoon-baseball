@@ -61,11 +61,26 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(resolvedPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
-    res.writeHead(200, {
-      'Content-Type': contentType,
-      'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=3600',
+    const stream = fs.createReadStream(resolvedPath);
+    stream.on('open', () => {
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': ['.html', '.css', '.js'].includes(ext) ? 'no-cache' : 'public, max-age=3600',
+      });
+      stream.pipe(res);
     });
-    fs.createReadStream(resolvedPath).pipe(res);
+    stream.on('error', (err) => {
+      if (!res.headersSent) {
+        const statusCode = err && err.code === 'ENOENT' ? 404 : 500;
+        res.writeHead(statusCode, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end(statusCode === 404 ? 'Not Found' : 'Internal Server Error');
+      } else {
+        res.destroy(err);
+      }
+    });
+    res.on('close', () => {
+      if (!stream.destroyed) stream.destroy();
+    });
   });
 });
 

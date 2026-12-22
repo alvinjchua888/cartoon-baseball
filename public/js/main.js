@@ -244,9 +244,14 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (game.paused || game.state.mode === 'title') return;
+  if (game.paused || game.state.mode === 'title' || game.state.phase === 'GAME_OVER') return;
 
   if (e.code === 'Space' || e.code === 'Enter') {
+    const interactive =
+      e.target instanceof Element
+        ? e.target.closest('button, a[href], input, select, textarea, [role="button"]')
+        : null;
+    if (interactive && interactive !== btnSwing && interactive !== btnThrow) return;
     e.preventDefault();
     sfx.unlock();
     game.triggerPrimaryAction();

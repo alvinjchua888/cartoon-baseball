@@ -1149,11 +1149,50 @@ export class CartoonRenderer {
     ctx.restore();
   }
 
+  _getPitchMeterY(meterH, frameLeft, frameRight) {
+    const frameAboveY = 34;
+    const frameBelowY = meterH + 12;
+    const margin = 16;
+    let y = this.viewH - 165;
+
+    if (typeof document !== 'undefined') {
+      const hudBottom = document.getElementById('hud-bottom');
+      const activeControls =
+        hudBottom && !hudBottom.classList.contains('hidden')
+          ? hudBottom.querySelector('.control-group:not(.hidden)') || hudBottom
+          : null;
+      const obstacles = [activeControls, document.getElementById('status-pill')];
+
+      let lowestAllowedFrameBottom = this.viewH - margin;
+      for (const el of obstacles) {
+        if (!el || el.classList.contains('hidden')) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) continue;
+        const overlapsX = rect.right > frameLeft - 8 && rect.left < frameRight + 8;
+        if (overlapsX) {
+          lowestAllowedFrameBottom = Math.min(lowestAllowedFrameBottom, rect.top - margin);
+        }
+      }
+      y = Math.min(y, lowestAllowedFrameBottom - frameBelowY);
+
+      const hudTop = document.getElementById('hud-top');
+      if (hudTop && !hudTop.classList.contains('hidden')) {
+        const topRect = hudTop.getBoundingClientRect();
+        if (topRect.height > 0) {
+          const minY = topRect.bottom + 12 + frameAboveY;
+          y = Math.max(minY, y);
+        }
+      }
+    }
+
+    return y;
+  }
+
   _drawPitchMeter(ctx, state) {
     const meterW = Math.min(340, this.viewW - 48);
     const meterH = 30;
     const x = (this.viewW - meterW) / 2;
-    const y = this.viewH - 165;
+    const y = this._getPitchMeterY(meterH, x - 8, x + meterW + 8);
 
     ctx.save();
     // Outer cartoon frame
@@ -1167,7 +1206,7 @@ export class CartoonRenderer {
     ctx.fillStyle = INK;
     ctx.font = '700 14px Fredoka, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('TAP / SPACE IN THE GOLDEN SWEET SPOT!', this.viewW / 2, y - 13);
+    ctx.fillText('TAP / SPACE IN THE GOLDEN SWEET SPOT!', this.viewW / 2, y - 13, meterW);
 
     // Track
     ctx.fillStyle = '#f06449';

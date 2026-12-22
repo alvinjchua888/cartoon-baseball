@@ -508,9 +508,13 @@ kbd {
 .overlay {
   position: fixed;
   inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 18px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 36px 18px 24px;
   background: rgba(24, 34, 48, 0.45);
   backdrop-filter: blur(3px);
   z-index: 40;
@@ -518,6 +522,7 @@ kbd {
 
 .cartoon-modal {
   width: min(500px, 100%);
+  margin: auto 0;
   padding: 28px 26px 24px;
   background: var(--cream);
   border: 4.5px solid var(--ink);
